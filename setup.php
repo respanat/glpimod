@@ -33,7 +33,7 @@
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Glpimod\BrandManager;
 
-const PLUGIN_GLPIMOD_VERSION = "1.8.0";
+const PLUGIN_GLPIMOD_VERSION = "1.8.1";
 
 function plugin_init_glpimod()
 {
@@ -62,9 +62,11 @@ function plugin_init_glpimod()
             \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts("glpimod", '/^\/brand.php$/', \Glpi\Http\Firewall::STRATEGY_NO_CHECK);
         }
         if ($customLogos) {
+            // logged-in pages: CSS (no flash of the GLPI logo) + script (exact URLs)
             $css[] = "./css/glpimod_logos.css";
-            $anonymousCss[] = "./css/glpimod_logos.css";
             $js[] = "./public/glpimod_logos.js";
+            // login page: script only, the images are loaded through AJAX (see glpimod_logos.js)
+            $anonymousJs[] = "./public/glpimod_logos.js";
         }
         if ($customFavicon) {
             $js[] = "./public/glpimod_favicon.js";
