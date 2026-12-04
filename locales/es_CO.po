@@ -30,6 +30,9 @@ msgstr "%1$s fue rechazado: su contenido (%2$s) no corresponde a la extensión .
 msgid "could not be saved"
 msgstr "no se pudo guardar"
 
+msgid "%s still has the image copied by an older version of glpimod. Put back the original GLPI file (or reinstall GLPI files) to remove it."
+msgstr "%s todavía tiene la imagen que copió una versión anterior de glpimod. Ponga de nuevo el archivo original de GLPI (o reinstale los archivos de GLPI) para quitarla."
+
 msgid "GLPI page"
 msgstr "Página de GLPI"
 

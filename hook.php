@@ -61,12 +61,8 @@ function plugin_glpimod_uninstall()
 function plugin_glpimod_activate()
 {
     $brandManager = new BrandManager();
-    // Aplicar SOLO recursos con "active" (logos, favicon)
-    foreach (BrandManager::IMAGE_RESOURCES as $resourceName => $paths) {
-        if (isset($paths["active"])) {
-            $brandManager->applyResource($resourceName);
-        }
-    }
+    // Logos and favicon need nothing here: setup.php serves them while the plugin is active (since 1.8.0)
+    $brandManager->migrateBrandSettings();
     $brandManager->applyLoginPageModifier();
     // custom GLPI texts (they are loaded by GLPI itself, so they only apply while the plugin is active)
     TextFixer::publish(true);
@@ -75,11 +71,11 @@ function plugin_glpimod_activate()
 function plugin_glpimod_deactivate()
 {
     $brandManager = new BrandManager();
-    
-    // Restaurar SOLO recursos con "backup" (logos, favicon)
+
+    // Logos and favicon stop applying by themselves; only leftovers of glpimod 1.7.0 or older are put back
     foreach (BrandManager::IMAGE_RESOURCES as $resourceName => $paths) {
-        if (isset($paths["backup"])) {
-            $brandManager->restoreResource($resourceName);
+        if (isset($paths["active"])) {
+            $brandManager->restoreLegacyResource($resourceName);
         }
     }
     $brandManager->disableLoginPageModifier();

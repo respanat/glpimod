@@ -1,0 +1,26 @@
+/*
+ * glpimod - custom logos (since 1.8.0)
+ *
+ * GLPI 12 draws its logos from these CSS variables (css/includes/_base.scss). Overriding them here replaces
+ * every logo without touching the GLPI files in public/pics, so GLPI updates no longer undo the branding.
+ * Images are served by ../brand.php (colour variant if uploaded, otherwise the main logo).
+ */
+:root,
+html,
+body {
+    --glpi-logo-light: url("../brand.php?r=logo_m&v=white") !important;
+    --glpi-logo-light-reduced: url("../brand.php?r=logo_s&v=white") !important;
+    --glpi-logo-dark: url("../brand.php?r=logo_m&v=black") !important;
+    --glpi-logo-dark-reduced: url("../brand.php?r=logo_s&v=black") !important;
+    --glpi-logo-dark-login: url("../brand.php?r=logo_l&v=black") !important;
+    --glpi-logo-light-login: url("../brand.php?r=logo_l&v=white") !important;
+}
+
+/* Dashboards (standalone, fullscreen and embedded views use a fixed image instead of the variables) */
+.glpi_logo {
+    background-image: url("../brand.php?r=logo_m&v=black") !important;
+}
+.fullscreen .glpi_logo,
+.embed .glpi_logo {
+    background-image: url("../brand.php?r=logo_m&v=white") !important;
+}

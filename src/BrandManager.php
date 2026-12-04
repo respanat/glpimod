@@ -244,6 +244,9 @@ class BrandManager
             }
             Session::addMessageAfterRedirect("✅ Installed modifiers");
         }
+
+        // updates from 1.7.0 or older: keep the logos/favicon on or off as they were
+        $this->migrateBrandSettings();
     }
 
     /**
@@ -251,8 +254,9 @@ class BrandManager
      */
     public function uninstall(): void
     {
+        // since 1.8.0 GLPI files are not modified; only leftovers of older versions are put back
         foreach (array_keys(self::IMAGE_RESOURCES) as $resourceName) {
-            $this->restoreResource($resourceName);
+            $this->restoreLegacyResource($resourceName);
         }
         $this->disableLoginPageModifier();
         Session::addMessageAfterRedirect("♻️ Restored backups");
@@ -671,6 +675,137 @@ public static function getLoginOpacity(): string
     return $ini["login_opacity"] ?? "0.65";
 }
 
+
+    // ------------------------------------------------------------------ logos and favicon (served by the plugin)
+
+    /*
+     * Since 1.8.0 glpimod no longer copies the logos and the favicon over GLPI files (public/pics):
+     * every GLPI update put the originals back, and the GLPI code must not be writable by the web server.
+     * Logos are replaced through the GLPI CSS variables (public/css/glpimod_logos.css) and the favicon
+     * through public/glpimod_favicon.js, both pointing to public/brand.php.
+     * The on/off state is stored in modifiers.ini (custom_logos, custom_favicon).
+     */
+
+    /**
+     * Whether the custom logos are enabled.
+     */
+    public static function isCustomLogosEnabled(): bool
+    {
+        $value = self::getModifier('custom_logos');
+        if ($value === '') {
+            // not saved yet (installs from 1.7.0 or older): enabled if the old copy is still in place
+            foreach (self::LOGO_RESOURCES as $logo) {
+                if (self::isLegacyCopyApplied($logo)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        return $value === '1';
+    }
+
+    /**
+     * Whether the custom favicon is enabled.
+     */
+    public static function isCustomFaviconEnabled(): bool
+    {
+        $value = self::getModifier('custom_favicon');
+        if ($value === '') {
+            return self::isLegacyCopyApplied('favicon');
+        }
+        return $value === '1';
+    }
+
+    /**
+     * File served by public/brand.php for a logo or the favicon: the colour variant if one was uploaded,
+     * otherwise the main file. Null for anything else.
+     */
+    public static function getBrandFile(string $resourceName, string $variant = ''): ?string
+    {
+        if ($resourceName !== 'favicon' && !in_array($resourceName, self::LOGO_RESOURCES, true)) {
+            return null;
+        }
+        if ($variant !== '' && in_array($variant, self::LOGO_VARIANTS, true) && self::hasLogoVariant($resourceName, $variant)) {
+            return self::getLogoVariantPath($resourceName, $variant);
+        }
+        return self::IMAGE_RESOURCES[$resourceName]['current'];
+    }
+
+    /**
+     * Whether a GLPI file still holds the copy made by glpimod 1.7.0 or older.
+     */
+    public static function isLegacyCopyApplied(string $resourceName): bool
+    {
+        if (!isset(self::IMAGE_RESOURCES[$resourceName]['active'])) {
+            return false;
+        }
+        return self::getLegacyCopies($resourceName) !== [];
+    }
+
+    /**
+     * GLPI files that still hold a glpimod copy, with their backup: [[active, backup], ...].
+     *
+     * @return array<int, array{0: string, 1: string}>
+     */
+    private static function getLegacyCopies(string $resourceName): array
+    {
+        $paths = self::IMAGE_RESOURCES[$resourceName];
+        $actives = (array) $paths['active'];
+        $backups = (array) ($paths['backup'] ?? []);
+        $copies = [];
+        foreach ($actives as $index => $activeFile) {
+            $variant = is_array($paths['active']) ? (self::LOGO_VARIANTS[$index] ?? '') : '';
+            $source = self::getBrandFile($resourceName, $variant);
+            if ($source === null || !file_exists($activeFile) || !file_exists($source)) {
+                continue;
+            }
+            if (md5_file($activeFile) === md5_file($source)) {
+                $copies[] = [$activeFile, $backups[$index] ?? ''];
+            }
+        }
+        return $copies;
+    }
+
+    /**
+     * Puts back the original GLPI files that glpimod 1.7.0 or older overwrote, when possible.
+     * GLPI files are normally not writable by the web server: then a warning explains what to do.
+     */
+    public function restoreLegacyResource(string $resourceName): void
+    {
+        if (!isset(self::IMAGE_RESOURCES[$resourceName]['active'])) {
+            return;
+        }
+        foreach (self::getLegacyCopies($resourceName) as [$activeFile, $backupFile]) {
+            if ($backupFile !== '' && file_exists($backupFile) && is_writable($activeFile) && @copy($backupFile, $activeFile)) {
+                continue;
+            }
+            Session::addMessageAfterRedirect(
+                sprintf(
+                    __('%s still has the image copied by an older version of glpimod. Put back the original GLPI file (or reinstall GLPI files) to remove it.', 'glpimod'),
+                    $activeFile
+                ),
+                false,
+                WARNING
+            );
+        }
+    }
+
+    /**
+     * Stores the current on/off state of logos and favicon, so the old file comparison is no longer needed.
+     */
+    public function migrateBrandSettings(): void
+    {
+        $values = [];
+        if (self::getModifier('custom_logos') === '') {
+            $values['custom_logos'] = self::isCustomLogosEnabled() ? '1' : '0';
+        }
+        if (self::getModifier('custom_favicon') === '') {
+            $values['custom_favicon'] = self::isCustomFaviconEnabled() ? '1' : '0';
+        }
+        if ($values !== []) {
+            $this->setModifiers($values);
+        }
+    }
 
     // ------------------------------------------------------------------ generic settings (modifiers.ini)
 
