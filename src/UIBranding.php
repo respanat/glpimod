@@ -80,8 +80,6 @@ class UIBranding
         }
 
         $backgroundChanged = false;
-        $logosChanged = false;
-        $faviconChanged = false;
 
         // --- Uploads
         if ($this->hasUpload($files, 'background')) {
@@ -95,19 +93,20 @@ class UIBranding
                 Session::addMessageAfterRedirect(__('Background video uploaded', 'glpimod'));
             }
         }
+        // logos and favicon are served by public/brand.php: storing the upload is enough
         foreach (BrandManager::LOGO_RESOURCES as $logo) {
             if ($this->hasUpload($files, $logo)) {
-                $logosChanged = $brandManager->uploadResource($logo, $files[$logo]) || $logosChanged;
+                $brandManager->uploadResource($logo, $files[$logo]);
             }
             foreach (BrandManager::LOGO_VARIANTS as $variant) {
                 $field = $logo . '__' . $variant;
                 if ($this->hasUpload($files, $field)) {
-                    $logosChanged = $brandManager->uploadLogoVariant($logo, $variant, $files[$field]) || $logosChanged;
+                    $brandManager->uploadLogoVariant($logo, $variant, $files[$field]);
                 }
             }
         }
         if ($this->hasUpload($files, 'favicon')) {
-            $faviconChanged = $brandManager->uploadResource("favicon", $files['favicon']);
+            $brandManager->uploadResource("favicon", $files['favicon']);
         }
 
         // --- Login page background
@@ -123,30 +122,25 @@ class UIBranding
             }
         }
 
-        // --- Logos
-        $showLogos = isset($data['show_custom_logos'])
-            ? $data['show_custom_logos'] === '1'
-            : self::areCustomLogosActive();
-        if ($showLogos) {
-            if ($logosChanged || !self::areCustomLogosActive()) {
-                $this->applyLogos($brandManager);
-            }
-        } else if (self::areCustomLogosActive()) {
+        // --- Logos and favicon: only the on/off state is stored, GLPI files are never touched
+        $brandSettings = [];
+        if (isset($data['show_custom_logos'])) {
+            $brandSettings['custom_logos'] = $data['show_custom_logos'] === '1' ? '1' : '0';
+        }
+        if (isset($data['show_custom_favicon'])) {
+            $brandSettings['custom_favicon'] = $data['show_custom_favicon'] === '1' ? '1' : '0';
+        }
+        if ($brandSettings !== []) {
+            $brandManager->setModifiers($brandSettings);
+        }
+        // leftovers of glpimod 1.7.0 or older (files copied into GLPI) are put back when switching off
+        if (($brandSettings['custom_logos'] ?? '') === '0') {
             foreach (BrandManager::LOGO_RESOURCES as $logo) {
-                $brandManager->restoreResource($logo);
+                $brandManager->restoreLegacyResource($logo);
             }
         }
-
-        // --- Favicon
-        $showFavicon = isset($data['show_custom_favicon'])
-            ? $data['show_custom_favicon'] === '1'
-            : BrandManager::isActiveResourceModified("favicon");
-        if ($showFavicon) {
-            if ($faviconChanged || !$brandManager::isActiveResourceModified("favicon")) {
-                $brandManager->applyResource("favicon");
-            }
-        } else if ($brandManager::isActiveResourceModified("favicon")) {
-            $brandManager->restoreResource("favicon");
+        if (($brandSettings['custom_favicon'] ?? '') === '0') {
+            $brandManager->restoreLegacyResource('favicon');
         }
 
         // --- Title and login box
@@ -210,34 +204,14 @@ class UIBranding
 
         [$logo, $variant] = array_pad(explode('__', $target, 2), 2, '');
         if ($brandManager->deleteLogoVariant($logo, $variant)) {
-            // re-apply so that this variant goes back to the main logo
-            if (self::areCustomLogosActive()) {
-                $brandManager->applyResource($logo);
-            }
+            // public/brand.php falls back to the main logo by itself
             Session::addMessageAfterRedirect(__('Colour-specific logo removed: the main logo is used instead', 'glpimod'));
-        }
-    }
-
-    private function applyLogos(BrandManager $brandManager): void
-    {
-        foreach (BrandManager::LOGO_RESOURCES as $logo) {
-            $brandManager->applyResource($logo);
         }
     }
 
     private function hasUpload(array $files, string $field): bool
     {
         return isset($files[$field]['name']) && $files[$field]['name'] !== '';
-    }
-
-    private static function areCustomLogosActive(): bool
-    {
-        foreach (BrandManager::LOGO_RESOURCES as $logo) {
-            if (BrandManager::isActiveResourceModified($logo)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /**
@@ -337,8 +311,8 @@ class UIBranding
             "url" => $CFG_GLPI['root_doc'] . "/plugins/glpimod/front/uibranding.php",
             "preview_url" => $CFG_GLPI['root_doc'] . "/plugins/glpimod/front/resource.send.php",
             "show_background" => BrandManager::isLoginPageModified(),
-            "show_custom_logos" => self::areCustomLogosActive(),
-            "show_custom_favicon" => BrandManager::isActiveResourceModified("favicon"),
+            "show_custom_logos" => BrandManager::isCustomLogosEnabled(),
+            "show_custom_favicon" => BrandManager::isCustomFaviconEnabled(),
             "title" => BrandManager::getCurrentTitle(),
             "login_opacity" => BrandManager::getLoginOpacity(),
             "background" => BrandManager::getResourceInfo('background'),

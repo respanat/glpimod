@@ -33,7 +33,7 @@
 use Glpi\Plugin\Hooks;
 use GlpiPlugin\Glpimod\BrandManager;
 
-const PLUGIN_GLPIMOD_VERSION = "1.7.0";
+const PLUGIN_GLPIMOD_VERSION = "1.8.0";
 
 function plugin_init_glpimod()
 {
@@ -43,19 +43,55 @@ function plugin_init_glpimod()
     if (Plugin::isPluginActive("glpimod")) {
         $CFG_GLPI["app_name"] = BrandManager::getCurrentTitle();
 
+        $css = [];
+        $js = [];
+        $anonymousCss = [];
+        $anonymousJs = [];
+
         // Self-service home page: real clock and seasonal decoration (the script does nothing on other pages)
         if (BrandManager::isHelpdeskSceneEnabled()) {
-            $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]["glpimod"] = "./public/helpdesk_scene.js";
-            $PLUGIN_HOOKS[Hooks::ADD_CSS]["glpimod"] = "./css/glpimod_helpdesk.css";
+            $js[] = "./public/helpdesk_scene.js";
+            $css[] = "./css/glpimod_helpdesk.css";
         }
+
+        // Logos and favicon: served by public/brand.php, GLPI files are not modified (since 1.8.0)
+        $customLogos = BrandManager::isCustomLogosEnabled();
+        $customFavicon = BrandManager::isCustomFaviconEnabled();
+        if ($customLogos || $customFavicon) {
+            // the login page also shows them, before any session exists
+            \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts("glpimod", '/^\/brand.php$/', \Glpi\Http\Firewall::STRATEGY_NO_CHECK);
+        }
+        if ($customLogos) {
+            $css[] = "./css/glpimod_logos.css";
+            $anonymousCss[] = "./css/glpimod_logos.css";
+            $js[] = "./public/glpimod_logos.js";
+        }
+        if ($customFavicon) {
+            $js[] = "./public/glpimod_favicon.js";
+            $anonymousJs[] = "./public/glpimod_favicon.js";
+        }
+
         if (BrandManager::isLoginPageModified()) {
             // Allow public/background.php (login background image/video) to be served without an active session
             \Glpi\Http\Firewall::addPluginStrategyForLegacyScripts("glpimod", '/^\/background.php$/', \Glpi\Http\Firewall::STRATEGY_NO_CHECK);
 
-            $PLUGIN_HOOKS[Hooks::ADD_CSS_ANONYMOUS_PAGE]["glpimod"] = "./css/glpimod_anonymous.css";
+            $anonymousCss[] = "./css/glpimod_anonymous.css";
 
             // Applies the configured login box opacity and the optional background video
-            $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT_ANONYMOUS_PAGE]["glpimod"] = "./public/login_video.js";
+            $anonymousJs[] = "./public/login_video.js";
+        }
+
+        if ($css !== []) {
+            $PLUGIN_HOOKS[Hooks::ADD_CSS]["glpimod"] = $css;
+        }
+        if ($js !== []) {
+            $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]["glpimod"] = $js;
+        }
+        if ($anonymousCss !== []) {
+            $PLUGIN_HOOKS[Hooks::ADD_CSS_ANONYMOUS_PAGE]["glpimod"] = $anonymousCss;
+        }
+        if ($anonymousJs !== []) {
+            $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT_ANONYMOUS_PAGE]["glpimod"] = $anonymousJs;
         }
     }
 }

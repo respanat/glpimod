@@ -30,6 +30,9 @@ msgstr ""
 msgid "could not be saved"
 msgstr ""
 
+msgid "%s still has the image copied by an older version of glpimod. Put back the original GLPI file (or reinstall GLPI files) to remove it."
+msgstr ""
+
 msgid "GLPI page"
 msgstr ""
 

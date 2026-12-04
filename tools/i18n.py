@@ -24,6 +24,7 @@ es = {
 'Configuration saved': 'Configuración guardada',
 'Background video removed: the login page now uses the background image': 'Video de fondo eliminado: el inicio de sesión ahora usa la imagen de fondo',
 'Colour-specific logo removed: the main logo is used instead': 'Logo por color eliminado: se usa el logo principal',
+'%s still has the image copied by an older version of glpimod. Put back the original GLPI file (or reinstall GLPI files) to remove it.': '%s todavía tiene la imagen que copió una versión anterior de glpimod. Ponga de nuevo el archivo original de GLPI (o reinstale los archivos de GLPI) para quitarla.',
 'Small logo': 'Logo pequeño',
 'Collapsed side menu': 'Menú lateral contraído',
 'Medium logo': 'Logo mediano',
